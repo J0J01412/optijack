@@ -12,6 +12,7 @@ static SceUID hook_cb = -1;
 static uint64_t last_t = 0;
 static uint32_t frames = 0, sum_us = 0, max_us = 0;
 static uint32_t bucket[4];
+static uint32_t last_iv = 99, last_nb = 99;
 
 static void logline(const char *s) {
   SceUID fd = sceIoOpen(LOG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0777);
@@ -20,6 +21,7 @@ static void logline(const char *s) {
 
 static int cb_hook(const void *data) {
   uint64_t now = sceKernelGetProcessTimeWide();
+  if (data) { last_iv = ((const uint32_t *)data)[1]; last_nb = ((const uint32_t *)data)[2]; }
   if (last_t) {
     uint32_t d = (uint32_t)(now - last_t);
     sum_us += d; if (d > max_us) max_us = d;
@@ -32,8 +34,8 @@ static int cb_hook(const void *data) {
       char buf[300];
       uint32_t avg = sum_us / frames;
       sceClibSnprintf(buf, sizeof(buf),
-        "t=%us avg_us=%u max_us=%u fps_x10=%u | <=20ms:%u <=36ms:%u <=53ms:%u >53ms:%u\n",
-        (unsigned)(now / 1000000), avg, max_us, (avg ? 10000000u / avg : 0),
+        "t=%us iv=%u nb=%u avg_us=%u max_us=%u fps_x10=%u | <=20ms:%u <=36ms:%u <=53ms:%u >53ms:%u\n",
+        (unsigned)(now / 1000000), last_iv, last_nb, avg, max_us, (avg ? 10000000u / avg : 0),
         bucket[0], bucket[1], bucket[2], bucket[3]);
       logline(buf);
       frames = 0; sum_us = 0; max_us = 0;
