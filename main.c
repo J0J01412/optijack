@@ -20,7 +20,7 @@ static int ninj = 0;
 static tai_hook_ref_t ref_cb;
 static SceUID hook_cb = -1;
 
-static int cfg_fps = 30, cfg_w = 640, cfg_h = 368, cfg_diag = 1;
+static int cfg_fps = 30, cfg_w = 640, cfg_h = 368, cfg_diag = 1, cfg_vsync = 1;
 
 static void logline(const char *s) {
   SceUID fd = sceIoOpen(LOG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0777);
@@ -55,7 +55,7 @@ static void load_config(void) {
   if (read_file(CFG_PATH, buf, sizeof(buf)) < 0) {
     SceUID fd = sceIoOpen(CFG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
     if (fd >= 0) {
-      const char *d = "fps=30\nfb=640x368\ndiag=1\n";
+      const char *d = "fps=30\nfb=640x368\nvsync=1\ndiag=1\n";
       sceIoWrite(fd, d, sceClibStrnlen(d, 100));
       sceIoClose(fd);
     }
@@ -78,11 +78,12 @@ static void load_config(void) {
       }
     }
   }
+  if ((p = find_key(buf, "vsync="))) cfg_vsync = (p[0] != '0');
   if ((p = find_key(buf, "diag="))) cfg_diag = (p[0] == '1');
 }
 
 // ---------- parches ----------
-static uint8_t pb_w[4], pb_h[4], pb_a[2], pb_b[2];
+static uint8_t pb_w[4], pb_h[4], pb_a[2], pb_b[2], pb_c[2];
 
 static void enc_movw(uint8_t *o, int rd, uint16_t imm) {
   uint16_t hw1 = 0xF240 | (((imm >> 11) & 1) << 10) | ((imm >> 12) & 0xF);
@@ -132,7 +133,7 @@ int module_start(SceSize args, const void *argp) {
 
   sceIoMkdir(DIR_PATH, 0777);
   load_config();
-  LOGF("--- OptiJack iniciado (Jak 1) fps=%d fb=%dx%d diag=%d ---\n", cfg_fps, cfg_w, cfg_h, cfg_diag);
+  LOGF("--- OptiJack iniciado (Jak 1) fps=%d fb=%dx%d vsync=%d diag=%d ---\n", cfg_fps, cfg_w, cfg_h, cfg_vsync, cfg_diag);
 
   SceKernelModuleInfo mi;
   mi.size = sizeof(mi);
@@ -164,6 +165,18 @@ int module_start(SceSize args, const void *argp) {
       inject(info.modid, 0x1B250, pb_w, 4);
       inject(info.modid, 0x1B260, pb_h, 4);
     } else LOGF("FB: bytes inesperados %x %x, no se parchea\n", w1, h1);
+  }
+
+  // VSYNC off: el juego muestra cada frame en cuanto termina (con tearing) en vez de esperar
+  // al siguiente refresco. Evita que un frame de 36 ms se muestre a 50 ms (20 fps).
+  if (!cfg_vsync) {
+    uint16_t s1 = *(volatile uint16_t *)(base + 0x411B4);
+    uint16_t s2 = *(volatile uint16_t *)(base + 0x411C6);
+    if (s1 == 0x2101 && s2 == 0x2101) {
+      pb_c[0] = 0x00; pb_c[1] = 0x21;               // movs r1,#0 (SETBUF_IMMEDIATE)
+      inject(info.modid, 0x411B4, pb_c, 2);
+      inject(info.modid, 0x411C6, pb_c, 2);
+    } else LOGF("VSYNC: bytes inesperados %x %x, no se parchea\n", s1, s2);
   }
 
   if (cfg_diag && *(volatile uint16_t *)(base + CB_OFFSET) == 0xB570) {
