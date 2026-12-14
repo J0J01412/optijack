@@ -9,5 +9,5 @@ jobs:
       - run: mkdir b && cd b && cmake .. && make
       - uses: actions/upload-artifact@v4
         with:
-          name: jakdiag
-          path: b/jakdiag.suprx
+          name: optijack
+          path: b/optijack.suprx
