@@ -20,6 +20,9 @@ static int ninj = 0;
 static tai_hook_ref_t ref_cb;
 static SceUID hook_cb = -1;
 
+void tsamp_start(void);
+void tsamp_stop(void);
+void tsamp_dump(void);
 void prof_init(SceUID modid);
 void prof_release(void);
 void prof_dump(uint32_t frames);
@@ -165,6 +168,7 @@ static int cb_hook(const void *data) {
            g_cnt[3]/frames, g_us[3]/frames, g_cnt[4]/frames, g_us[4]/frames);
       for (int i = 0; i < NG; i++) g_cnt[i] = g_us[i] = 0;
       if (cfg_prof) prof_dump(frames);
+      tsamp_dump();
       draws = 0; draw_us = 0;
       frames = 0; sum_us = 0; max_us = 0;
       bucket[0] = bucket[1] = bucket[2] = bucket[3] = 0;
@@ -235,6 +239,7 @@ int module_start(SceSize args, const void *argp) {
     hook_draw = taiHookFunctionImport(&ref_draw, TAI_MAIN_MODULE, TAI_ANY_LIBRARY, 0xBC059AFC, draw_hook);
     LOGF("medicion dibujos hook=%x\n", hook_draw);
     if (cfg_prof) prof_init(info.modid);
+    tsamp_start();
     HINST(ftex, 0x29C34DF5);
     HINST(vtex, 0x9EB4380F);
     HINST(fprog, 0xAD2F48D9);
@@ -252,6 +257,7 @@ int module_start(SceSize args, const void *argp) {
   return SCE_KERNEL_START_SUCCESS;
 }
 int module_stop(SceSize args, const void *argp) {
+  tsamp_stop();
   if (cfg_prof) prof_release();
   if (hook_cb >= 0) taiHookRelease(hook_cb, ref_cb);
   if (hook_draw >= 0) taiHookRelease(hook_draw, ref_draw);
