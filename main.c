@@ -112,6 +112,32 @@ static int draw_hook(void *ctx, int prim, int idxfmt, const void *idx, unsigned 
   return r;
 }
 
+
+/* ---- medicion de llamadas de estado GXM (hasta 4 argumentos, pasan tal cual) ---- */
+static uint32_t g_cnt[5], g_us[5];
+#define NG 5 /* 0=texturas 1=programas 2=uniformes 3=streams 4=otros */
+#define SHOOK(n, nid, grp) \
+  static tai_hook_ref_t r_##n; static SceUID h_##n = -1; \
+  static int f_##n(int a, int b, int c, int d) { \
+    uint32_t t = sceKernelGetProcessTimeLow(); \
+    int r = TAI_CONTINUE(int, r_##n, a, b, c, d); \
+    g_us[grp] += sceKernelGetProcessTimeLow() - t; g_cnt[grp]++; return r; }
+SHOOK(ftex, 0x29C34DF5, 0)
+SHOOK(vtex, 0x9EB4380F, 0)
+SHOOK(fprog, 0xAD2F48D9, 1)
+SHOOK(vprog, 0x31FF8ABD, 1)
+SHOOK(fub, 0xEA0FC310, 2)
+SHOOK(vub, 0xC68015E4, 2)
+SHOOK(rfub, 0x7B1FABB6, 2)
+SHOOK(rvub, 0x97118913, 2)
+SHOOK(vstr, 0x895DF2E9, 3)
+SHOOK(cull, 0xE1CA72AE, 4)
+SHOOK(dfunc, 0x14BD831F, 4)
+SHOOK(fpoly, 0xFD93209D, 4)
+SHOOK(bpoly, 0xF66EC6FE, 4)
+#define HINST(n, nid) h_##n = taiHookFunctionImport(&r_##n, TAI_MAIN_MODULE, TAI_ANY_LIBRARY, nid, f_##n)
+#define HREL(n) if (h_##n >= 0) taiHookRelease(h_##n, r_##n)
+
 static int cb_hook(const void *data) {
   uint64_t now = sceKernelGetProcessTimeWide();
   if (data) { last_iv = ((const uint32_t *)data)[1]; last_nb = ((const uint32_t *)data)[2]; }
@@ -127,6 +153,10 @@ static int cb_hook(const void *data) {
       LOGF("t=%us iv=%u avg_us=%u max_us=%u fps_x10=%u dr=%u dus=%u | <=20ms:%u <=36ms:%u <=53ms:%u >53ms:%u\n",
            (unsigned)(now / 1000000), last_iv, avg, max_us, (avg ? 10000000u / avg : 0),
            draws / frames, draw_us / frames, bucket[0], bucket[1], bucket[2], bucket[3]);
+      LOGF("   estado/frame (n,us): tex=%u,%u prog=%u,%u unif=%u,%u strm=%u,%u otros=%u,%u\n",
+           g_cnt[0]/frames, g_us[0]/frames, g_cnt[1]/frames, g_us[1]/frames, g_cnt[2]/frames, g_us[2]/frames,
+           g_cnt[3]/frames, g_us[3]/frames, g_cnt[4]/frames, g_us[4]/frames);
+      for (int i = 0; i < NG; i++) g_cnt[i] = g_us[i] = 0;
       draws = 0; draw_us = 0;
       frames = 0; sum_us = 0; max_us = 0;
       bucket[0] = bucket[1] = bucket[2] = bucket[3] = 0;
@@ -196,12 +226,38 @@ int module_start(SceSize args, const void *argp) {
     LOGF("medicion activa hook=%x\n", hook_cb);
     hook_draw = taiHookFunctionImport(&ref_draw, TAI_MAIN_MODULE, TAI_ANY_LIBRARY, 0xBC059AFC, draw_hook);
     LOGF("medicion dibujos hook=%x\n", hook_draw);
+    HINST(ftex, 0x29C34DF5);
+    HINST(vtex, 0x9EB4380F);
+    HINST(fprog, 0xAD2F48D9);
+    HINST(vprog, 0x31FF8ABD);
+    HINST(fub, 0xEA0FC310);
+    HINST(vub, 0xC68015E4);
+    HINST(rfub, 0x7B1FABB6);
+    HINST(rvub, 0x97118913);
+    HINST(vstr, 0x895DF2E9);
+    HINST(cull, 0xE1CA72AE);
+    HINST(dfunc, 0x14BD831F);
+    HINST(fpoly, 0xFD93209D);
+    HINST(bpoly, 0xF66EC6FE);
   }
   return SCE_KERNEL_START_SUCCESS;
 }
 int module_stop(SceSize args, const void *argp) {
   if (hook_cb >= 0) taiHookRelease(hook_cb, ref_cb);
   if (hook_draw >= 0) taiHookRelease(hook_draw, ref_draw);
+  HREL(ftex);
+  HREL(vtex);
+  HREL(fprog);
+  HREL(vprog);
+  HREL(fub);
+  HREL(vub);
+  HREL(rfub);
+  HREL(rvub);
+  HREL(vstr);
+  HREL(cull);
+  HREL(dfunc);
+  HREL(fpoly);
+  HREL(bpoly);
   for (int i = 0; i < ninj; i++) if (inj[i] >= 0) taiInjectRelease(inj[i]);
   return SCE_KERNEL_STOP_SUCCESS;
 }
