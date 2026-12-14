@@ -100,6 +100,17 @@ static void inject(SceUID modid, uint32_t off, const void *data, uint32_t size) 
 static uint64_t last_t = 0;
 static uint32_t frames = 0, sum_us = 0, max_us = 0, last_iv = 99, last_nb = 99;
 static uint32_t bucket[4];
+static tai_hook_ref_t ref_draw;
+static SceUID hook_draw = -1;
+static uint32_t draws = 0, draw_us = 0;
+
+static int draw_hook(void *ctx, int prim, int idxfmt, const void *idx, unsigned int cnt) {
+  uint32_t t0 = sceKernelGetProcessTimeLow();
+  int r = TAI_CONTINUE(int, ref_draw, ctx, prim, idxfmt, idx, cnt);
+  draw_us += sceKernelGetProcessTimeLow() - t0;
+  draws++;
+  return r;
+}
 
 static int cb_hook(const void *data) {
   uint64_t now = sceKernelGetProcessTimeWide();
@@ -113,9 +124,10 @@ static int cb_hook(const void *data) {
     else bucket[3]++;
     if (++frames >= 300) {
       uint32_t avg = sum_us / frames;
-      LOGF("t=%us iv=%u nb=%u avg_us=%u max_us=%u fps_x10=%u | <=20ms:%u <=36ms:%u <=53ms:%u >53ms:%u\n",
-           (unsigned)(now / 1000000), last_iv, last_nb, avg, max_us, (avg ? 10000000u / avg : 0),
-           bucket[0], bucket[1], bucket[2], bucket[3]);
+      LOGF("t=%us iv=%u avg_us=%u max_us=%u fps_x10=%u dr=%u dus=%u | <=20ms:%u <=36ms:%u <=53ms:%u >53ms:%u\n",
+           (unsigned)(now / 1000000), last_iv, avg, max_us, (avg ? 10000000u / avg : 0),
+           draws / frames, draw_us / frames, bucket[0], bucket[1], bucket[2], bucket[3]);
+      draws = 0; draw_us = 0;
       frames = 0; sum_us = 0; max_us = 0;
       bucket[0] = bucket[1] = bucket[2] = bucket[3] = 0;
     }
@@ -182,11 +194,14 @@ int module_start(SceSize args, const void *argp) {
   if (cfg_diag && *(volatile uint16_t *)(base + CB_OFFSET) == 0xB570) {
     hook_cb = taiHookFunctionOffset(&ref_cb, info.modid, 0, CB_OFFSET, 1, cb_hook);
     LOGF("medicion activa hook=%x\n", hook_cb);
+    hook_draw = taiHookFunctionImport(&ref_draw, TAI_MAIN_MODULE, TAI_ANY_LIBRARY, 0xBC059AFC, draw_hook);
+    LOGF("medicion dibujos hook=%x\n", hook_draw);
   }
   return SCE_KERNEL_START_SUCCESS;
 }
 int module_stop(SceSize args, const void *argp) {
   if (hook_cb >= 0) taiHookRelease(hook_cb, ref_cb);
+  if (hook_draw >= 0) taiHookRelease(hook_draw, ref_draw);
   for (int i = 0; i < ninj; i++) if (inj[i] >= 0) taiInjectRelease(inj[i]);
   return SCE_KERNEL_STOP_SUCCESS;
 }
