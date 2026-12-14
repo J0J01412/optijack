@@ -20,12 +20,18 @@ static int ninj = 0;
 static tai_hook_ref_t ref_cb;
 static SceUID hook_cb = -1;
 
+void prof_init(SceUID modid);
+void prof_release(void);
+void prof_dump(uint32_t frames);
+static int cfg_prof = 0;
 static int cfg_fps = 30, cfg_w = 640, cfg_h = 368, cfg_diag = 1, cfg_vsync = 1;
 
+void ojlog(const char *s);
 static void logline(const char *s) {
   SceUID fd = sceIoOpen(LOG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0777);
   if (fd >= 0) { sceIoWrite(fd, s, sceClibStrnlen(s, 400)); sceIoClose(fd); }
 }
+void ojlog(const char *s) { logline(s); }
 #define LOGF(...) do { char _b[220]; sceClibSnprintf(_b, sizeof(_b), __VA_ARGS__); logline(_b); } while (0)
 
 // ---------- configuracion ----------
@@ -80,6 +86,7 @@ static void load_config(void) {
   }
   if ((p = find_key(buf, "vsync="))) cfg_vsync = (p[0] != '0');
   if ((p = find_key(buf, "diag="))) cfg_diag = (p[0] == '1');
+  if ((p = find_key(buf, "prof="))) cfg_prof = (p[0] == '1');
 }
 
 // ---------- parches ----------
@@ -157,6 +164,7 @@ static int cb_hook(const void *data) {
            g_cnt[0]/frames, g_us[0]/frames, g_cnt[1]/frames, g_us[1]/frames, g_cnt[2]/frames, g_us[2]/frames,
            g_cnt[3]/frames, g_us[3]/frames, g_cnt[4]/frames, g_us[4]/frames);
       for (int i = 0; i < NG; i++) g_cnt[i] = g_us[i] = 0;
+      if (cfg_prof) prof_dump(frames);
       draws = 0; draw_us = 0;
       frames = 0; sum_us = 0; max_us = 0;
       bucket[0] = bucket[1] = bucket[2] = bucket[3] = 0;
@@ -226,6 +234,7 @@ int module_start(SceSize args, const void *argp) {
     LOGF("medicion activa hook=%x\n", hook_cb);
     hook_draw = taiHookFunctionImport(&ref_draw, TAI_MAIN_MODULE, TAI_ANY_LIBRARY, 0xBC059AFC, draw_hook);
     LOGF("medicion dibujos hook=%x\n", hook_draw);
+    if (cfg_prof) prof_init(info.modid);
     HINST(ftex, 0x29C34DF5);
     HINST(vtex, 0x9EB4380F);
     HINST(fprog, 0xAD2F48D9);
@@ -243,6 +252,7 @@ int module_start(SceSize args, const void *argp) {
   return SCE_KERNEL_START_SUCCESS;
 }
 int module_stop(SceSize args, const void *argp) {
+  if (cfg_prof) prof_release();
   if (hook_cb >= 0) taiHookRelease(hook_cb, ref_cb);
   if (hook_draw >= 0) taiHookRelease(hook_draw, ref_draw);
   HREL(ftex);

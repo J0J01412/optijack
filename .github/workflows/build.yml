@@ -6,7 +6,6 @@ jobs:
     container: vitasdk/vitasdk:latest
     steps:
       - uses: actions/checkout@v4
-      - run: grep -n -B2 -A12 -E 'tai_hook_ref_t|define TAI_CONTINUE|define TAI_NEXT|_tai_hook_user' $VITASDK/arm-vita-eabi/include/taihen.h | head -120
       - run: mkdir b && cd b && cmake .. && make
       - uses: actions/upload-artifact@v4
         with:
