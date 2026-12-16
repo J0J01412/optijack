@@ -200,9 +200,10 @@ static void sym_apply(void) {
   uint32_t s7 = oj_s7;
   if (s7 < 0x80000000u || (s7 & 3)) return;
   if (cfg_ocean_off) {
-    *(volatile uint32_t *)(s7 + 0x3f8) = s7;
-    *(volatile uint32_t *)(s7 + 0x14f8) = s7;
-    *(volatile uint32_t *)(s7 + 0x4a0) = s7;
+    /* #f = s7, #t = s7 + 8 (medido en el log) */
+    *(volatile uint32_t *)(s7 + 0x3f8) = s7 + 8;
+    *(volatile uint32_t *)(s7 + 0x14f8) = s7 + 8;
+    *(volatile uint32_t *)(s7 + 0x4a0) = s7 + 8;
   }
 }
 
