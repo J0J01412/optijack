@@ -26,7 +26,7 @@ void tsamp_dump(void);
 void prof_init(SceUID modid);
 void prof_release(void);
 void prof_dump(uint32_t frames);
-static int cfg_prof = 0, cfg_thr = 0;
+static int cfg_prof = 0, cfg_thr = 0, cfg_clock = 1, clock_done = 0;
 static int cfg_fps = 30, cfg_w = 640, cfg_h = 368, cfg_diag = 1, cfg_vsync = 1;
 
 void ojlog(const char *s);
@@ -91,6 +91,7 @@ static void load_config(void) {
   if ((p = find_key(buf, "diag="))) cfg_diag = (p[0] == '1');
   if ((p = find_key(buf, "prof="))) cfg_prof = (p[0] == '1');
   if ((p = find_key(buf, "thr="))) cfg_thr = (p[0] == '1');
+  if ((p = find_key(buf, "clock="))) cfg_clock = (p[0] == '1');
 }
 
 // ---------- parches ----------
@@ -149,8 +150,20 @@ SHOOK(bpoly, 0xF66EC6FE, 4)
 #define HINST(n, nid) h_##n = taiHookFunctionImport(&r_##n, TAI_MAIN_MODULE, TAI_ANY_LIBRARY, nid, f_##n)
 #define HREL(n) if (h_##n >= 0) taiHookRelease(h_##n, r_##n)
 
+
+static int clock_tick = 0;
+static void apply_clock(void) {
+  int a = scePowerSetArmClockFrequency(444);
+  int b = scePowerSetBusClockFrequency(222);
+  int g = scePowerSetGpuClockFrequency(222);
+  int x = scePowerSetGpuXbarClockFrequency(166);
+  LOGF("reloj: cpu444=%x bus222=%x gpu222=%x xbar166=%x -> ahora cpu=%d bus=%d gpu=%d xbar=%d\n", a, b, g, x,
+       scePowerGetArmClockFrequency(), scePowerGetBusClockFrequency(), scePowerGetGpuClockFrequency(), scePowerGetGpuXbarClockFrequency());
+}
+
 static int cb_hook(const void *data) {
   uint64_t now = sceKernelGetProcessTimeWide();
+  if (cfg_clock && !clock_done && ++clock_tick == 120) { clock_done = 1; apply_clock(); }
   if (data) { last_iv = ((const uint32_t *)data)[1]; last_nb = ((const uint32_t *)data)[2]; }
   if (last_t) {
     uint32_t d = (uint32_t)(now - last_t);
@@ -233,6 +246,8 @@ int module_start(SceSize args, const void *argp) {
       inject(info.modid, 0x411C6, pb_c, 2);
     } else LOGF("VSYNC: bytes inesperados %x %x, no se parchea\n", s1, s2);
   }
+
+  if (cfg_clock) apply_clock();
 
   if (cfg_diag && *(volatile uint16_t *)(base + CB_OFFSET) == 0xB570) {
     hook_cb = taiHookFunctionOffset(&ref_cb, info.modid, 0, CB_OFFSET, 1, cb_hook);
