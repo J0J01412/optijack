@@ -63,6 +63,7 @@ static const tgt_t T[] = {
 };
 #define NT ((int)(sizeof(T) / sizeof(T[0])))
 
+volatile uint32_t oj_s7 = 0;
 static tai_hook_ref_t refs[25];
 static SceUID hids[25];
 static volatile uint32_t cnt[25], usec[25];
@@ -108,60 +109,61 @@ __attribute__((used, noinline)) uint32_t prof_leave(void) {
 }
 
 __asm__(".syntax unified\n.thumb\n"".global prof_hook_0\n.thumb_func\n.type prof_hook_0, %function\nprof_hook_0:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#0\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#0\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_1\n.thumb_func\n.type prof_hook_1, %function\nprof_hook_1:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#1\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#1\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_2\n.thumb_func\n.type prof_hook_2, %function\nprof_hook_2:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#2\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#2\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_3\n.thumb_func\n.type prof_hook_3, %function\nprof_hook_3:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#3\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#3\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_4\n.thumb_func\n.type prof_hook_4, %function\nprof_hook_4:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#4\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#4\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_5\n.thumb_func\n.type prof_hook_5, %function\nprof_hook_5:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#5\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#5\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_6\n.thumb_func\n.type prof_hook_6, %function\nprof_hook_6:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#6\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#6\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_7\n.thumb_func\n.type prof_hook_7, %function\nprof_hook_7:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#7\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#7\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_8\n.thumb_func\n.type prof_hook_8, %function\nprof_hook_8:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#8\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#8\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_9\n.thumb_func\n.type prof_hook_9, %function\nprof_hook_9:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#9\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#9\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_10\n.thumb_func\n.type prof_hook_10, %function\nprof_hook_10:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#10\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#10\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_11\n.thumb_func\n.type prof_hook_11, %function\nprof_hook_11:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#11\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#11\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_12\n.thumb_func\n.type prof_hook_12, %function\nprof_hook_12:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#12\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#12\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_13\n.thumb_func\n.type prof_hook_13, %function\nprof_hook_13:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#13\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#13\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_14\n.thumb_func\n.type prof_hook_14, %function\nprof_hook_14:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#14\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#14\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_15\n.thumb_func\n.type prof_hook_15, %function\nprof_hook_15:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#15\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#15\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_16\n.thumb_func\n.type prof_hook_16, %function\nprof_hook_16:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#16\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#16\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_17\n.thumb_func\n.type prof_hook_17, %function\nprof_hook_17:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#17\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#17\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_18\n.thumb_func\n.type prof_hook_18, %function\nprof_hook_18:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#18\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#18\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_19\n.thumb_func\n.type prof_hook_19, %function\nprof_hook_19:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#19\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#19\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_20\n.thumb_func\n.type prof_hook_20, %function\nprof_hook_20:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#20\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#20\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_21\n.thumb_func\n.type prof_hook_21, %function\nprof_hook_21:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#21\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#21\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_22\n.thumb_func\n.type prof_hook_22, %function\nprof_hook_22:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#22\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#22\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_23\n.thumb_func\n.type prof_hook_23, %function\nprof_hook_23:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#23\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#23\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_hook_24\n.thumb_func\n.type prof_hook_24, %function\nprof_hook_24:\n"
-"push {r0-r3,r4,lr}\nvpush {d0-d7}\nmovs r0,#24\nmov r1,lr\nbl prof_enter\n"
+"push {r0-r3,r4,lr}\nvpush {d0-d7}\nldr r12,=oj_s7\nstr r6,[r12]\nmovs r0,#24\nmov r1,lr\nbl prof_enter\n"
 "mov r12,r0\ncmp r1,#0\nvpop {d0-d7}\npop {r0-r3,r4,lr}\nbeq 1f\nldr lr,=prof_exit\n1: bx r12\n.ltorg\n"".global prof_exit\n.thumb_func\n.type prof_exit, %function\nprof_exit:\n"
 "push {r0-r3,r4,lr}\nvpush {d0-d7}\nbl prof_leave\nstr r0,[sp,#84]\nvpop {d0-d7}\npop {r0-r3,r4,pc}\n.ltorg\n");
 
 void prof_init(SceUID modid) {
   int ok = 0;
+  for (int i = 0; i < NT; i++) hids[i] = -1;
   for (int i = 0; i < NT; i++) {
     hids[i] = taiHookFunctionOffset(&refs[i], modid, 0, T[i].off, 1, (const void *)T[i].hook);
     if (hids[i] >= 0) ok++; else LG("prof: no se pudo enganchar %s (%x)\n", T[i].name, hids[i]);
@@ -187,4 +189,16 @@ void prof_dump(uint32_t frames) {
     LG("   prof %s: %u llamadas, %u us por cuadro\n", T[i].name, cnt[i] / frames, usec[i] / frames);
   }
   for (int i = 0; i < NT; i++) cnt[i] = usec[i] = 0;
+}
+
+// engancha solo una funcion (para capturar s7 sin el costo de medir todo)
+int prof_init_one(SceUID modid, const char *name) {
+  for (int i = 0; i < NT; i++) hids[i] = -1;
+  for (int i = 0; i < NT; i++) {
+    if (sceClibStrncmp(T[i].name, name, 64) != 0) continue;
+    hids[i] = taiHookFunctionOffset(&refs[i], modid, 0, T[i].off, 1, (const void *)T[i].hook);
+    LG("sym: gancho %s -> %x\n", name, hids[i]);
+    return hids[i] >= 0 ? 0 : -1;
+  }
+  return -1;
 }

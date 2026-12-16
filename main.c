@@ -23,11 +23,14 @@ static SceUID hook_cb = -1;
 void tsamp_start(void);
 void tsamp_stop(void);
 void tsamp_dump(void);
+extern volatile uint32_t oj_s7;
+int prof_init_one(SceUID modid, const char *name);
 void prof_init(SceUID modid);
 void prof_release(void);
 void prof_dump(uint32_t frames);
 static int cfg_lod_milli = 0;   /* 0 = no tocar; si no, multiplicador x1000 (500 = 0.5) */
 #define LOD_VAR_ADDR 0x81d0c614u   /* get-lod-dist-mul devuelve 1.0 / *LOD_VAR */
+static int cfg_sym = 0, cfg_ocean_off = 0;
 static int cfg_cull = 0;
 static uint32_t dhist[5], dskip;
 static int cfg_prof = 0, cfg_thr = 0, cfg_clock = 1, clock_done = 0;
@@ -105,6 +108,8 @@ static void load_config(void) {
     if (milli >= 100 && milli <= 4000) cfg_lod_milli = milli;
   }
   if ((p = find_key(buf, "clock="))) cfg_clock = (p[0] == '1');
+  if ((p = find_key(buf, "sym="))) cfg_sym = (p[0] == '1');
+  if ((p = find_key(buf, "ocean="))) cfg_ocean_off = (p[0] == 'o' || p[0] == '0');
 }
 
 // ---------- parches ----------
@@ -177,6 +182,30 @@ static void apply_lod(int log) {
   }
 }
 
+
+// valor de un simbolo de GOAL = *(u32*)(s7 + offset)
+static void sym_dump(void) {
+  uint32_t s7 = oj_s7;
+  if (s7 < 0x80000000u || (s7 & 3)) { LOGF("sym: s7 no capturado (%x)\n", s7); return; }
+  const struct { const char *n; uint32_t off; } S[] = {
+    {"*ocean-off*", 0x3f8}, {"*ocean-mid-off*", 0x14f8}, {"*ocean-near-off*", 0x4a0},
+    {"*particles-flag*", 0xc880}, {"*sky-drawn*", 0x4a68}, {"*cloud-drawn*", 0xc180},
+    {"*display-perf-stats*", 0x4a60}, {"*display-profile*", 0x55c0}, {"*invert-camera-x*", 0x5af8},
+    {"#t?(else)", 0x5ae8} };
+  LOGF("sym: s7=%x  [s7-8]=%x [s7+0]=%x [s7+8]=%x\n", s7, *(volatile uint32_t *)(s7 - 8), *(volatile uint32_t *)s7, *(volatile uint32_t *)(s7 + 8));
+  for (unsigned i = 0; i < sizeof(S) / sizeof(S[0]); i++)
+    LOGF("sym: %s @+%x = %x  (+4:%x)\n", S[i].n, S[i].off, *(volatile uint32_t *)(s7 + S[i].off), *(volatile uint32_t *)(s7 + S[i].off + 4));
+}
+static void sym_apply(void) {
+  uint32_t s7 = oj_s7;
+  if (s7 < 0x80000000u || (s7 & 3)) return;
+  if (cfg_ocean_off) {
+    *(volatile uint32_t *)(s7 + 0x3f8) = s7;
+    *(volatile uint32_t *)(s7 + 0x14f8) = s7;
+    *(volatile uint32_t *)(s7 + 0x4a0) = s7;
+  }
+}
+
 static int clock_tick = 0;
 static int lod_tick = 0;
 static void apply_clock(void) {
@@ -191,6 +220,8 @@ static void apply_clock(void) {
 static int cb_hook(const void *data) {
   uint64_t now = sceKernelGetProcessTimeWide();
   if (cfg_clock && !clock_done && ++clock_tick == 120) { clock_done = 1; apply_clock(); }
+  if (cfg_sym && lod_tick == 300) sym_dump();
+  if (cfg_sym && lod_tick > 300 && lod_tick % 30 == 0) sym_apply();
   if (++lod_tick == 120) apply_lod(1); else if (cfg_lod_milli && lod_tick % 60 == 0) apply_lod(0);
   if (data) { last_iv = ((const uint32_t *)data)[1]; last_nb = ((const uint32_t *)data)[2]; }
   if (last_t) {
@@ -281,9 +312,10 @@ int module_start(SceSize args, const void *argp) {
 
   if (cfg_clock) apply_clock();
 
-  if ((cfg_diag || cfg_lod_milli) && *(volatile uint16_t *)(base + CB_OFFSET) == 0xB570) {
+  if ((cfg_diag || cfg_lod_milli || cfg_sym) && *(volatile uint16_t *)(base + CB_OFFSET) == 0xB570) {
     hook_cb = taiHookFunctionOffset(&ref_cb, info.modid, 0, CB_OFFSET, 1, cb_hook);
     LOGF("medicion activa hook=%x\n", hook_cb);
+    if (cfg_sym && !cfg_prof) prof_init_one(info.modid, "background__finish-background");
     if (cfg_diag) {
     hook_draw = taiHookFunctionImport(&ref_draw, TAI_MAIN_MODULE, TAI_ANY_LIBRARY, 0xBC059AFC, draw_hook);
     LOGF("medicion dibujos hook=%x\n", hook_draw);
@@ -308,7 +340,7 @@ int module_start(SceSize args, const void *argp) {
 }
 int module_stop(SceSize args, const void *argp) {
   if (cfg_thr) tsamp_stop();
-  if (cfg_prof) prof_release();
+  if (cfg_prof || cfg_sym) prof_release();
   if (hook_cb >= 0) taiHookRelease(hook_cb, ref_cb);
   if (hook_draw >= 0) taiHookRelease(hook_draw, ref_draw);
   HREL(ftex);
