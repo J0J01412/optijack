@@ -13,7 +13,7 @@ static int sampler(SceSize a, void *p) {
   while (run) {
     SceKernelThreadRunStatus st;
     st.size = sizeof(st);
-    if (sceKernelGetThreadRunStatus(&st) >= 0) {
+    if (sceKernelGetThreadRunStatus(sceKernelGetThreadId(), &st) >= 0) {
       for (int c = 0; c < 4; c++) {
         total++;
         if (st.cpuInfo[c].processId != pid || st.cpuInfo[c].threadId <= 0) continue;
