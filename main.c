@@ -207,7 +207,7 @@ static void sym_apply(void) {
 }
 
 static int clock_tick = 0;
-static int lod_tick = 0;
+static int lod_tick = 0, sym_dumped = 0, sym_wait = 0;
 static void apply_clock(void) {
   int a = scePowerSetArmClockFrequency(444);
   int b = scePowerSetBusClockFrequency(222);
@@ -220,8 +220,8 @@ static void apply_clock(void) {
 static int cb_hook(const void *data) {
   uint64_t now = sceKernelGetProcessTimeWide();
   if (cfg_clock && !clock_done && ++clock_tick == 120) { clock_done = 1; apply_clock(); }
-  if (cfg_sym && lod_tick == 300) sym_dump();
-  if (cfg_sym && lod_tick > 300 && lod_tick % 30 == 0) sym_apply();
+  if (cfg_sym && !sym_dumped && oj_s7 && ++sym_wait >= 180) { sym_dumped = 1; sym_dump(); }   /* ~3-6 s despues de entrar al mundo */
+  if (cfg_sym && sym_dumped && lod_tick % 30 == 0) sym_apply();
   if (++lod_tick == 120) apply_lod(1); else if (cfg_lod_milli && lod_tick % 60 == 0) apply_lod(0);
   if (data) { last_iv = ((const uint32_t *)data)[1]; last_nb = ((const uint32_t *)data)[2]; }
   if (last_t) {
