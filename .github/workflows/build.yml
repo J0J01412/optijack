@@ -6,7 +6,7 @@ jobs:
     container: vitasdk/vitasdk:latest
     steps:
       - uses: actions/checkout@v4
-      - run: grep -rn -B16 -A2 'SceKernelThreadRunStatus;\|ThreadRunStatus {' $VITASDK/arm-vita-eabi/include/psp2/ || true
+      - run: grep -rn -w -B2 -A10 'SceKernelThreadRunStatus' $VITASDK/arm-vita-eabi/include/psp2/kernel/ | head -80 || true
       - run: mkdir b && cd b && cmake .. && make
       - uses: actions/upload-artifact@v4
         with:
