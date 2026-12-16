@@ -26,6 +26,8 @@ void tsamp_dump(void);
 void prof_init(SceUID modid);
 void prof_release(void);
 void prof_dump(uint32_t frames);
+static int cfg_lod_milli = 0;   /* 0 = no tocar; si no, multiplicador x1000 (500 = 0.5) */
+#define LOD_VAR_ADDR 0x81d0c614u   /* get-lod-dist-mul devuelve 1.0 / *LOD_VAR */
 static int cfg_cull = 0;
 static uint32_t dhist[5], dskip;
 static int cfg_prof = 0, cfg_thr = 0, cfg_clock = 1, clock_done = 0;
@@ -94,6 +96,14 @@ static void load_config(void) {
   if ((p = find_key(buf, "prof="))) cfg_prof = (p[0] == '1');
   if ((p = find_key(buf, "thr="))) cfg_thr = (p[0] == '1');
   if ((p = find_key(buf, "cull="))) { int v = 0; while (p[0] >= '0' && p[0] <= '9') v = v * 10 + (*p++ - '0'); cfg_cull = v; }
+  if ((p = find_key(buf, "lod="))) {
+    int ip = 0, fr = 0, fd = 0;
+    while (p[0] >= '0' && p[0] <= '9') ip = ip * 10 + (*p++ - '0');
+    if (p[0] == '.') { p++; while (p[0] >= '0' && p[0] <= '9' && fd < 3) { fr = fr * 10 + (*p++ - '0'); fd++; } }
+    while (fd < 3) { fr *= 10; fd++; }
+    int milli = ip * 1000 + fr;
+    if (milli >= 100 && milli <= 4000) cfg_lod_milli = milli;
+  }
   if ((p = find_key(buf, "clock="))) cfg_clock = (p[0] == '1');
 }
 
@@ -156,7 +166,19 @@ SHOOK(bpoly, 0xF66EC6FE, 4)
 #define HREL(n) if (h_##n >= 0) taiHookRelease(h_##n, r_##n)
 
 
+
+static void apply_lod(int log) {
+  volatile float *v = (volatile float *)LOD_VAR_ADDR;
+  float cur = *v;
+  if (log) LOGF("lod: variable actual=%d/1000 (get-lod-dist-mul=%d/1000)\n", (int)(cur * 1000.0f), cur > 0.0f ? (int)(1000.0f / cur) : -1);
+  if (cfg_lod_milli) {
+    *v = 1000.0f / (float)cfg_lod_milli;
+    if (log) LOGF("lod: multiplicador pedido=%d/1000 -> variable=%d/1000\n", cfg_lod_milli, (int)(*v * 1000.0f));
+  }
+}
+
 static int clock_tick = 0;
+static int lod_tick = 0;
 static void apply_clock(void) {
   int a = scePowerSetArmClockFrequency(444);
   int b = scePowerSetBusClockFrequency(222);
@@ -169,6 +191,7 @@ static void apply_clock(void) {
 static int cb_hook(const void *data) {
   uint64_t now = sceKernelGetProcessTimeWide();
   if (cfg_clock && !clock_done && ++clock_tick == 120) { clock_done = 1; apply_clock(); }
+  if (++lod_tick == 120) apply_lod(1); else if (cfg_lod_milli && lod_tick % 60 == 0) apply_lod(0);
   if (data) { last_iv = ((const uint32_t *)data)[1]; last_nb = ((const uint32_t *)data)[2]; }
   if (last_t) {
     uint32_t d = (uint32_t)(now - last_t);
@@ -177,7 +200,7 @@ static int cb_hook(const void *data) {
     else if (d <= 36000) bucket[1]++;
     else if (d <= 53000) bucket[2]++;
     else bucket[3]++;
-    if (++frames >= 300) {
+    if (cfg_diag && ++frames >= 300) {
       uint32_t avg = sum_us / frames;
       LOGF("t=%us iv=%u avg_us=%u max_us=%u fps_x10=%u dr=%u dus=%u | <=20ms:%u <=36ms:%u <=53ms:%u >53ms:%u\n",
            (unsigned)(now / 1000000), last_iv, avg, max_us, (avg ? 10000000u / avg : 0),
@@ -258,9 +281,10 @@ int module_start(SceSize args, const void *argp) {
 
   if (cfg_clock) apply_clock();
 
-  if (cfg_diag && *(volatile uint16_t *)(base + CB_OFFSET) == 0xB570) {
+  if ((cfg_diag || cfg_lod_milli) && *(volatile uint16_t *)(base + CB_OFFSET) == 0xB570) {
     hook_cb = taiHookFunctionOffset(&ref_cb, info.modid, 0, CB_OFFSET, 1, cb_hook);
     LOGF("medicion activa hook=%x\n", hook_cb);
+    if (cfg_diag) {
     hook_draw = taiHookFunctionImport(&ref_draw, TAI_MAIN_MODULE, TAI_ANY_LIBRARY, 0xBC059AFC, draw_hook);
     LOGF("medicion dibujos hook=%x\n", hook_draw);
     if (cfg_prof) prof_init(info.modid);
@@ -278,6 +302,7 @@ int module_start(SceSize args, const void *argp) {
     HINST(dfunc, 0x14BD831F);
     HINST(fpoly, 0xFD93209D);
     HINST(bpoly, 0xF66EC6FE);
+    }
   }
   return SCE_KERNEL_START_SUCCESS;
 }
