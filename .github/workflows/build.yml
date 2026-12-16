@@ -3,10 +3,22 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: vitasdk/vitasdk:latest
+    env:
+      VITASDK: /usr/local/vitasdk
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir b && cd b && cmake .. && make
+      - name: Install VitaSDK
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake make git python3 libarchive-tools curl xz-utils
+          git clone --depth 1 https://github.com/vitasdk/vdpm /tmp/vdpm
+          cd /tmp/vdpm
+          sudo -E ./bootstrap-vitasdk.sh
+          sudo -E ./install-all.sh
+      - name: Build
+        run: |
+          export PATH=$VITASDK/bin:$PATH
+          mkdir b && cd b && cmake .. && make
       - uses: actions/upload-artifact@v4
         with:
           name: optijack
