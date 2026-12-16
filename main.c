@@ -5,7 +5,7 @@
 // coinciden con el patchlist de VitaGrafix (Electry, GPLv3): este plugin aplica
 // el mismo tipo de parche pero sin depender de VitaGrafix.
 //
-// Config opcional: ux0:data/optijack/config.txt  ->  fps=30  fb=640x368  diag=1
+// Config opcional: ux0:data/optijack/config.txt  ->  fps=30  fb=640x368  vsync=1  clock=1  diag=0
 #include <taihen.h>
 #include <vitasdk.h>
 
@@ -29,7 +29,7 @@ void prof_dump(uint32_t frames);
 static int cfg_cull = 0;
 static uint32_t dhist[5], dskip;
 static int cfg_prof = 0, cfg_thr = 0, cfg_clock = 1, clock_done = 0;
-static int cfg_fps = 30, cfg_w = 640, cfg_h = 368, cfg_diag = 1, cfg_vsync = 1;
+static int cfg_fps = 30, cfg_w = 640, cfg_h = 368, cfg_diag = 0, cfg_vsync = 1;
 
 void ojlog(const char *s);
 static void logline(const char *s) {
@@ -66,7 +66,7 @@ static void load_config(void) {
   if (read_file(CFG_PATH, buf, sizeof(buf)) < 0) {
     SceUID fd = sceIoOpen(CFG_PATH, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
     if (fd >= 0) {
-      const char *d = "fps=30\nfb=640x368\nvsync=1\ndiag=1\n";
+      const char *d = "fps=30\nfb=640x368\nvsync=1\nclock=1\ndiag=0\n";
       sceIoWrite(fd, d, sceClibStrnlen(d, 100));
       sceIoClose(fd);
     }
