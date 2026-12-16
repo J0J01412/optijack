@@ -30,7 +30,7 @@ void prof_release(void);
 void prof_dump(uint32_t frames);
 static int cfg_lod_milli = 0;   /* 0 = no tocar; si no, multiplicador x1000 (500 = 0.5) */
 #define LOD_VAR_ADDR 0x81d0c614u   /* get-lod-dist-mul devuelve 1.0 / *LOD_VAR */
-static int cfg_sym = 0, cfg_ocean_off = 0;
+static int cfg_sym = 0, cfg_ocean_off = 0, cfg_ring = 0;
 static int cfg_cull = 0;
 static uint32_t dhist[5], dskip;
 static int cfg_prof = 0, cfg_thr = 0, cfg_clock = 1, clock_done = 0;
@@ -109,6 +109,7 @@ static void load_config(void) {
   }
   if ((p = find_key(buf, "clock="))) cfg_clock = (p[0] == '1');
   if ((p = find_key(buf, "sym="))) cfg_sym = (p[0] == '1');
+  if ((p = find_key(buf, "ring="))) { if (p[0] >= '0' && p[0] <= '2') cfg_ring = p[0] - '0'; }
   if ((p = find_key(buf, "ocean="))) cfg_ocean_off = (p[0] == 'o' || p[0] == '0');
 }
 
@@ -120,6 +121,23 @@ static void enc_movw(uint8_t *o, int rd, uint16_t imm) {
   uint16_t hw2 = (((imm >> 8) & 7) << 12) | (rd << 8) | (imm & 0xFF);
   o[0] = hw1 & 0xFF; o[1] = hw1 >> 8; o[2] = hw2 & 0xFF; o[3] = hw2 >> 8;
 }
+
+// movs.w r0,#imm (Thumb-2, inmediato modificado: (0x80|b) rotado a la derecha). Devuelve 0 si no se puede codificar.
+static int enc_movs_w(uint8_t *o, uint32_t imm) {
+  for (int rot = 8; rot < 32; rot++)
+    for (uint32_t b = 0; b < 128; b++) {
+      uint32_t v = 0x80 | b;
+      uint32_t r = (v >> rot) | (v << (32 - rot));
+      if (r != imm) continue;
+      uint32_t imm12 = ((uint32_t)rot << 7) | b;
+      uint16_t hw1 = 0xF05F | (((imm12 >> 11) & 1) << 10);
+      uint16_t hw2 = (((imm12 >> 8) & 7) << 12) | (imm12 & 0xFF);
+      o[0] = hw1 & 0xFF; o[1] = hw1 >> 8; o[2] = hw2 & 0xFF; o[3] = hw2 >> 8;
+      return 1;
+    }
+  return 0;
+}
+
 static void inject(SceUID modid, uint32_t off, const void *data, uint32_t size) {
   SceUID r = taiInjectData(modid, 0, off, data, size);
   if (ninj < 8) inj[ninj++] = r;
@@ -297,6 +315,29 @@ int module_start(SceSize args, const void *argp) {
       inject(info.modid, 0x1B250, pb_w, 4);
       inject(info.modid, 0x1B260, pb_h, 4);
     } else LOGF("FB: bytes inesperados %x %x, no se parchea\n", w1, h1);
+  }
+
+
+  // RING: buferes de comandos de la GPU (el juego usa los minimos del SDK: VDM 128K, vertices 2M, fragmentos 512K)
+  if (cfg_ring) {
+    static const struct { uint32_t off, orig_hw1, orig_hw2, v1, v2; const char *n; } R[] = {
+      {0x3dca2, 0xF45F, 0x00A0, 0xC00000, 0x1800000, "pool"},
+      {0x3dcba, 0xF45F, 0x1000, 0x400000, 0x800000, "vertex"},
+      {0x3dcc6, 0xF45F, 0x3000, 0x80000, 0x100000, "vdm"},
+      {0x3dcd2, 0xF45F, 0x2000, 0x100000, 0x200000, "fragment"} };
+    int ok = 1;
+    for (int i = 0; i < 4; i++)
+      if (*(volatile uint16_t *)(base + R[i].off) != R[i].orig_hw1 || *(volatile uint16_t *)(base + R[i].off + 2) != R[i].orig_hw2) ok = 0;
+    if (!ok) LOGF("RING: bytes inesperados, no se parchea\n");
+    else {
+      static uint8_t rb[4][4];
+      for (int i = 0; i < 4; i++) {
+        uint32_t v = cfg_ring == 1 ? R[i].v1 : R[i].v2;
+        if (!enc_movs_w(rb[i], v)) { LOGF("RING: no se puede codificar %x\n", v); continue; }
+        LOGF("RING %s -> %x\n", R[i].n, v);
+        inject(info.modid, R[i].off, rb[i], 4);
+      }
+    }
   }
 
   // VSYNC off: el juego muestra cada frame en cuanto termina (con tearing) en vez de esperar
