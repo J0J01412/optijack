@@ -13,8 +13,8 @@ jobs:
           sudo apt-get install -y -qq cmake make git python3 libarchive-tools curl xz-utils
           git clone --depth 1 https://github.com/vitasdk/vdpm /tmp/vdpm
           cd /tmp/vdpm
-          sudo -E ./bootstrap-vitasdk.sh
-          sudo -E ./install-all.sh
+          sudo env VITASDK=$VITASDK ./bootstrap-vitasdk.sh
+          sudo env VITASDK=$VITASDK PATH=$VITASDK/bin:$PATH ./install-all.sh
       - name: Build
         run: |
           export PATH=$VITASDK/bin:$PATH
