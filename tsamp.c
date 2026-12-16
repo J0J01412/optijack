@@ -13,7 +13,7 @@ static int sampler(SceSize a, void *p) {
   while (run) {
     static union { SceKernelThreadRunStatus s; uint8_t raw[512]; } u;
     SceKernelThreadRunStatus st;
-    __builtin_memset(u.raw, 0, sizeof(u.raw));
+    sceClibMemset(u.raw, 0, sizeof(u.raw));
     u.s.size = sizeof(SceKernelThreadRunStatus);
     if (sceKernelGetThreadRunStatus(sceKernelGetThreadId(), &u.s) >= 0) {
       st = u.s;
