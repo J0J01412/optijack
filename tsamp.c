@@ -11,9 +11,12 @@ static SceUID th = -1;
 static int sampler(SceSize a, void *p) {
   SceUID pid = sceKernelGetProcessId();
   while (run) {
+    static union { SceKernelThreadRunStatus s; uint8_t raw[512]; } u;
     SceKernelThreadRunStatus st;
-    st.size = sizeof(st);
-    if (sceKernelGetThreadRunStatus(sceKernelGetThreadId(), &st) >= 0) {
+    __builtin_memset(u.raw, 0, sizeof(u.raw));
+    u.s.size = sizeof(SceKernelThreadRunStatus);
+    if (sceKernelGetThreadRunStatus(sceKernelGetThreadId(), &u.s) >= 0) {
+      st = u.s;
       for (int c = 0; c < 4; c++) {
         total++;
         if (st.cpuInfo[c].processId != pid || st.cpuInfo[c].threadId <= 0) continue;
