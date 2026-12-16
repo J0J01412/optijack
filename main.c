@@ -26,6 +26,8 @@ void tsamp_dump(void);
 void prof_init(SceUID modid);
 void prof_release(void);
 void prof_dump(uint32_t frames);
+static int cfg_cull = 0;
+static uint32_t dhist[5], dskip;
 static int cfg_prof = 0, cfg_thr = 0, cfg_clock = 1, clock_done = 0;
 static int cfg_fps = 30, cfg_w = 640, cfg_h = 368, cfg_diag = 1, cfg_vsync = 1;
 
@@ -91,6 +93,7 @@ static void load_config(void) {
   if ((p = find_key(buf, "diag="))) cfg_diag = (p[0] == '1');
   if ((p = find_key(buf, "prof="))) cfg_prof = (p[0] == '1');
   if ((p = find_key(buf, "thr="))) cfg_thr = (p[0] == '1');
+  if ((p = find_key(buf, "cull="))) { int v = 0; while (p[0] >= '0' && p[0] <= '9') v = v * 10 + (*p++ - '0'); cfg_cull = v; }
   if ((p = find_key(buf, "clock="))) cfg_clock = (p[0] == '1');
 }
 
@@ -117,6 +120,8 @@ static SceUID hook_draw = -1;
 static uint32_t draws = 0, draw_us = 0;
 
 static int draw_hook(void *ctx, int prim, int idxfmt, const void *idx, unsigned int cnt) {
+  if (cnt <= 6) dhist[0]++; else if (cnt <= 18) dhist[1]++; else if (cnt <= 60) dhist[2]++; else if (cnt <= 300) dhist[3]++; else dhist[4]++;
+  if (cfg_cull && (int)cnt <= cfg_cull && prim == SCE_GXM_PRIMITIVE_TRIANGLES) { dskip++; return 0; }
   uint32_t t0 = sceKernelGetProcessTimeLow();
   int r = TAI_CONTINUE(int, ref_draw, ctx, prim, idxfmt, idx, cnt);
   draw_us += sceKernelGetProcessTimeLow() - t0;
@@ -181,6 +186,10 @@ static int cb_hook(const void *data) {
            g_cnt[0]/frames, g_us[0]/frames, g_cnt[1]/frames, g_us[1]/frames, g_cnt[2]/frames, g_us[2]/frames,
            g_cnt[3]/frames, g_us[3]/frames, g_cnt[4]/frames, g_us[4]/frames);
       for (int i = 0; i < NG; i++) g_cnt[i] = g_us[i] = 0;
+      LOGF("   dibujos por tamano/frame (indices): <=6:%u <=18:%u <=60:%u <=300:%u >300:%u omitidos=%u\n",
+           dhist[0]/frames, dhist[1]/frames, dhist[2]/frames, dhist[3]/frames, dhist[4]/frames, dskip/frames);
+      for (int i = 0; i < 5; i++) dhist[i] = 0;
+      dskip = 0;
       if (cfg_prof) prof_dump(frames);
       if (cfg_thr) tsamp_dump();
       draws = 0; draw_us = 0;
